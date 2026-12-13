@@ -46,10 +46,10 @@ class Cliente(
     operator fun component3(): String = contacto
 }
 
-class Repartidor(nombre: String, contacto: String, locationKm: Int) : Usuario(nombre, contacto) {
+class Repartidor(nombre: String, contacto: String, locationKm: Int, disponible: Boolean = true) : Usuario(nombre, contacto) {
     var locationKm: Int = locationKm
         private set
-    var available: Boolean = true
+    var available: Boolean = disponible
         private set
 
     init {
@@ -169,12 +169,14 @@ class Pedido @JvmOverloads constructor(
     val cliente: Cliente,
     productos: List<Producto>,
     val notas: String?,
-    val date: LocalDate = LocalDate.now()
+    val date: LocalDate = LocalDate.now(),
+    estadoInicial: OrderStatus = OrderStatus.PREPARING,
+    repartidorInicial: Repartidor? = null
 ) {
     val productos: List<Producto> = productos.map { it.snapshot() }
-    var estado: OrderStatus = OrderStatus.PREPARING
+    var estado: OrderStatus = estadoInicial
         private set
-    var repartidor: Repartidor? = null
+    var repartidor: Repartidor? = repartidorInicial
         private set
 
     init {

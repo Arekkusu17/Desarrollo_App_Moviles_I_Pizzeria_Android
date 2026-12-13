@@ -1,166 +1,175 @@
 package com.example.pizzeriaapp
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.pizzeriaapp.domain.Cliente
 import com.example.pizzeriaapp.domain.ORDER_QUANTITY_RANGE
 import com.example.pizzeriaapp.domain.OrderStatus
 import com.example.pizzeriaapp.domain.OrderTotals
-import com.example.pizzeriaapp.domain.Producto
 import com.example.pizzeriaapp.domain.calculateTotals
 import com.example.pizzeriaapp.domain.money
 import com.example.pizzeriaapp.domain.promotion
+import com.example.pizzeriaapp.persistencia.EstadoPedidos
+import com.example.pizzeriaapp.persistencia.PedidoVisible
 import java.time.LocalDate
 
-data class PedidoVisible(
-    val id: Int,
-    val cliente: String,
-    val estado: OrderStatus,
-    val repartidor: String?,
-    val productos: Map<Producto, Int>,
-    val totales: OrderTotals,
-    val notas: String?
-)
+@Composable
+internal fun InicioPizzeria(
+    estado: EstadoPedidos,
+    alimentacion: String?,
+    recargar: () -> Unit,
+    modifier: Modifier,
+    pedidos: () -> Unit,
+    clientes: () -> Unit,
+    repartidores: () -> Unit
+) {
+    ListaPizzeria(modifier) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(
+                    painterResource(R.drawable.ic_pizza), contentDescription = "Logo de la pizzería",
+                    modifier = Modifier.size(72.dp),
+                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
+                )
+                Text("Gestiona pedidos, consulta clientes y revisa tus repartidores.")
+                if (estado.cargado) {
+                    Text("Pedidos registrados: ${estado.pedidos.size}", style = MaterialTheme.typography.titleMedium)
+                }
+                alimentacion?.let { Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            }
+        }
+        mensajes(estado, recargar)
+        item { Button(pedidos, Modifier.fillMaxWidth()) { Text("Pedidos") } }
+        item { Button(clientes, Modifier.fillMaxWidth()) { Text("Clientes") } }
+        item { Button(repartidores, Modifier.fillMaxWidth()) { Text("Repartidores") } }
+        if (estado.cargado) item {
+            TextButton(recargar, enabled = estado.proceso == null) { Text("Actualizar datos") }
+        }
+    }
+}
 
 @Composable
-fun PantallaPizzeria(pedidos: PedidosViewModel, modifier: Modifier = Modifier) {
-    val catalogo = pedidos.catalogo
-    var cantidades by rememberSaveable { mutableStateOf(IntArray(catalogo.size)) }
-    var nombre by rememberSaveable { mutableStateOf("") }
-    var telefono by rememberSaveable { mutableStateOf("") }
-    var correo by rememberSaveable { mutableStateOf("") }
-    var direccion by rememberSaveable { mutableStateOf("") }
-    var distancia by rememberSaveable { mutableStateOf("") }
-    var notas by rememberSaveable { mutableStateOf("") }
-    var errorPedido by rememberSaveable { mutableStateOf<String?>(null) }
-    var errorEstado by rememberSaveable { mutableStateOf<String?>(null) }
-    var mostrarStock by rememberSaveable { mutableStateOf(false) }
+internal fun FormularioPedido(
+    modelo: PedidosViewModel,
+    estado: EstadoPedidos,
+    modifier: Modifier,
+    finalizado: () -> Unit
+) {
+    val borrador = modelo.borrador
+    val seleccion = modelo.seleccion()
+    val habilitado = estado.cargado && estado.proceso == null && !modelo.guardando && !modelo.guardado
+    BackHandler(enabled = modelo.guardando) {}
+    LaunchedEffect(modelo.guardado) {
+        if (modelo.guardado) finalizado()
+    }
 
-    val seleccion = catalogo.flatMapIndexed { index, producto -> List(cantidades[index]) { producto } }
-
-    LazyColumn(
-        modifier = modifier.imePadding().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 16.dp)
-    ) {
-        item {
-            Greeting()
-        }
-        items(catalogo.size) { index ->
-            val producto = catalogo[index]
-            val cantidad = cantidades[index]
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
-                    Text(money(producto.precio))
-                    producto.promotion()?.let { Text("${it.percentage} % de descuento") }
+    ListaPizzeria(modifier.imePadding()) {
+        if (!modelo.guardando) mensajes(estado.copy(error = estado.error.takeUnless { estado.cargado }), modelo::recargar)
+        if (estado.cargado) {
+            item { Text("Catálogo", style = MaterialTheme.typography.titleLarge) }
+            items(modelo.catalogo.size) { indice ->
+                val producto = modelo.catalogo[indice]
+                val cantidad = borrador.cantidades[indice] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
+                        Text(money(producto.precio))
+                        producto.promotion()?.let { Text("${it.percentage} % de descuento") }
+                    }
+                    TextButton(
+                        enabled = habilitado && cantidad > 0,
+                        onClick = { modelo.cantidad(indice, cantidad - 1) }
+                    ) { Text("−") }
+                    Text(cantidad.toString())
+                    TextButton(
+                        enabled = habilitado && cantidad < ORDER_QUANTITY_RANGE.last,
+                        onClick = { modelo.cantidad(indice, cantidad + 1) }
+                    ) { Text("+") }
                 }
-                TextButton(
-                    enabled = cantidad > 0,
-                    onClick = { cantidades = cantidades.copyOf().also { it[index]-- } }
-                ) { Text("−") }
-                Text(cantidad.toString())
-                TextButton(
-                    enabled = cantidad < ORDER_QUANTITY_RANGE.last,
-                    onClick = { cantidades = cantidades.copyOf().also { it[index]++ } }
-                ) { Text("+") }
             }
-        }
-        item {
-            if (seleccion.isNotEmpty()) Resumen(calculateTotals(seleccion, date = LocalDate.now()))
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Datos para el pedido", style = MaterialTheme.typography.titleLarge)
-                Campo("Nombre", nombre, { nombre = it })
-                Campo("Teléfono o contacto", telefono, { telefono = it }, KeyboardType.Phone)
-                Campo("Correo", correo, { correo = it }, KeyboardType.Email)
-                Campo("Dirección", direccion, { direccion = it })
-                Campo("Ubicación en km (0 a 100)", distancia, { distancia = it }, KeyboardType.Number)
-                Campo("Notas (opcional)", notas, { notas = it })
-                errorPedido?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-                Button(
-                    enabled = seleccion.isNotEmpty(),
-                    onClick = {
-                        try {
-                            val km = requireNotNull(distancia.trim().toIntOrNull()) {
-                                "Ingresa la ubicación como un número entero de kilómetros."
-                            }
-                            require(correo.isNotBlank()) { "Ingresa un correo de contacto." }
-                            val cliente = Cliente(nombre.trim(), telefono.trim(), correo.trim(), direccion.trim(), km)
-                            pedidos.confirmar(cliente, seleccion, notas.trim().ifEmpty { null })
-                            cantidades = IntArray(catalogo.size)
-                            notas = ""
-                            errorPedido = null
-                        } catch (error: IllegalArgumentException) {
-                            errorPedido = error.message
+            if (seleccion.isNotEmpty()) item { Resumen(calculateTotals(seleccion, date = LocalDate.now())) }
+            item { Text("Datos del cliente", style = MaterialTheme.typography.titleLarge) }
+            items(DatoPedido.entries) { dato ->
+                val error = borrador.error(dato).takeIf { dato in borrador.datos }
+                OutlinedTextField(
+                    value = borrador.valor(dato),
+                    onValueChange = { modelo.editar(dato, it) },
+                    label = { Text(dato.etiqueta) },
+                    enabled = habilitado,
+                    singleLine = dato != DatoPedido.NOTAS,
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    keyboardOptions = KeyboardOptions(keyboardType = when (dato) {
+                        DatoPedido.CONTACTO -> KeyboardType.Phone
+                        DatoPedido.CORREO -> KeyboardType.Email
+                        DatoPedido.DISTANCIA -> KeyboardType.Number
+                        else -> KeyboardType.Text
+                    }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (seleccion.isEmpty()) Text("Selecciona al menos un producto.")
+                    if (estado.error != null) MensajeError(estado.error)
+                    Button(
+                        onClick = modelo::confirmar,
+                        enabled = habilitado && seleccion.isNotEmpty() && DatoPedido.entries.none { borrador.error(it) != null }
+                    ) { Text("Confirmar pedido") }
+                    if (modelo.guardando) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text("Guardando el pedido…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                }
+            }
+            item {
+                var mostrarStock by rememberSaveable { mutableStateOf(false) }
+                TextButton(onClick = { mostrarStock = !mostrarStock }) {
+                    Text(if (mostrarStock) "Ocultar inventario" else "Ver inventario")
+                }
+                if (mostrarStock) {
+                    estado.stock.forEach { (ingrediente, cantidad) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("$ingrediente: $cantidad", Modifier.weight(1f))
+                            TextButton(
+                                enabled = habilitado && cantidad < Int.MAX_VALUE,
+                                onClick = { modelo.reabastecer(ingrediente) }
+                            ) { Text("Agregar 1") }
                         }
-                    }
-                ) { Text("Confirmar pedido") }
-            }
-        }
-        item {
-            TextButton(onClick = { mostrarStock = !mostrarStock }) {
-                Text(if (mostrarStock) "Ocultar inventario" else "Ver inventario")
-            }
-            if (mostrarStock) {
-                pedidos.stock.forEach { (ingrediente, cantidad) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$ingrediente: $cantidad", Modifier.weight(1f))
-                        TextButton(
-                            enabled = cantidad < Int.MAX_VALUE,
-                            onClick = { pedidos.reabastecer(ingrediente) }
-                        ) { Text("Agregar 1") }
-                    }
-                }
-            }
-        }
-        item {
-            Text("Pedidos de la sesión", style = MaterialTheme.typography.titleLarge)
-            if (pedidos.historial.isEmpty()) Text("Todavía no hay pedidos confirmados.")
-            errorEstado?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        }
-        items(pedidos.historial, key = { it.id }) { pedido ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Pedido #${pedido.id} · ${pedido.cliente}", style = MaterialTheme.typography.titleMedium)
-                    Text(pedido.productos.entries.joinToString { (producto, cantidad) -> "${producto.nombre} × $cantidad" })
-                    Text("${pedido.estado.label} · ${pedido.repartidor ?: "Por asignar"}")
-                    pedido.notas?.let { Text(it) }
-                    Resumen(pedido.totales)
-                    if (pedido.estado != OrderStatus.DELIVERED) {
-                        TextButton(onClick = {
-                            try {
-                                pedidos.avanzar(pedido.id)
-                                errorEstado = null
-                            } catch (error: IllegalStateException) {
-                                errorEstado = "Pedido #${pedido.id}. ${error.message}"
-                            }
-                        }) { Text("Avanzar estado") }
                     }
                 }
             }
@@ -169,20 +178,120 @@ fun PantallaPizzeria(pedidos: PedidosViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Greeting() {
-    Text(stringResource(R.string.bienvenida), style = MaterialTheme.typography.headlineSmall)
+internal fun ListaPedidos(
+    estado: EstadoPedidos,
+    pedidoInicial: Int,
+    modifier: Modifier,
+    errorAviso: String?,
+    permisoRechazado: Boolean,
+    solicitarAvisos: (() -> Unit)?,
+    recargar: () -> Unit,
+    nuevo: () -> Unit,
+    avanzar: (PedidoVisible) -> Unit,
+    compartir: (PedidoVisible) -> Unit,
+    exportar: () -> Unit
+) {
+    var pedidoActivo by rememberSaveable(pedidoInicial) { mutableStateOf(pedidoInicial) }
+    val habilitado = estado.cargado && estado.proceso == null
+    val pedidos = estado.pedidos.filter { pedidoActivo == 0 || pedidoActivo == it.id }
+
+    ListaPizzeria(modifier) {
+        mensajes(estado, recargar)
+        item {
+            Column {
+                Button(nuevo, enabled = habilitado) { Text("Nuevo pedido") }
+                if (estado.pedidos.isNotEmpty()) {
+                    TextButton(exportar, enabled = habilitado) { Text("Exportar pedidos (CSV)") }
+                }
+                if (solicitarAvisos != null) {
+                    TextButton(solicitarAvisos) { Text("Habilitar avisos de pedidos") }
+                }
+                if (permisoRechazado) Text("Activa las notificaciones en los ajustes de Android para recibir avisos.")
+                if (pedidoActivo != 0) TextButton(onClick = { pedidoActivo = 0 }) { Text("Ver todos los pedidos") }
+            }
+        }
+        if (errorAviso != null) item { MensajeError(errorAviso) }
+        if (estado.cargado && pedidos.isEmpty()) {
+            item {
+                Text(if (pedidoActivo == 0) "Todavía no hay pedidos confirmados."
+                    else "El pedido #$pedidoActivo no está registrado en este dispositivo.")
+            }
+        }
+        items(pedidos, key = { it.id }) { pedido ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Pedido #${pedido.id} · ${pedido.cliente}", style = MaterialTheme.typography.titleMedium)
+                    Text("${pedido.estado.label} · ${pedido.repartidor ?: "Por asignar"}")
+                    Text(pedido.productos.entries.joinToString { (producto, cantidad) -> "${producto.nombre} × $cantidad" })
+                    pedido.notas?.let { Text(it) }
+                    Resumen(pedido.totales)
+                    if (pedido.estado != OrderStatus.DELIVERED) {
+                        TextButton(onClick = { avanzar(pedido) }, enabled = habilitado) {
+                            Text(when (pedido.estado) {
+                                OrderStatus.PREPARING -> "Marcar como listo"
+                                OrderStatus.READY -> "Enviar pedido"
+                                else -> "Confirmar entrega"
+                            })
+                        }
+                    }
+                    TextButton(onClick = { compartir(pedido) }) { Text("Compartir pedido") }
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun Campo(etiqueta: String, valor: String, cambiar: (String) -> Unit, tipo: KeyboardType = KeyboardType.Text) {
-    OutlinedTextField(
-        value = valor,
-        onValueChange = cambiar,
-        label = { Text(etiqueta) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = tipo),
-        modifier = Modifier.fillMaxWidth()
-    )
+internal fun DirectorioPizzeria(
+    estado: EstadoPedidos,
+    recargar: () -> Unit,
+    filas: List<String>,
+    vacio: String,
+    modifier: Modifier
+) {
+    ListaPizzeria(modifier) {
+        mensajes(estado, recargar)
+        if (estado.cargado && filas.isEmpty()) item { Text(vacio) }
+        items(filas) { fila ->
+            Card(Modifier.fillMaxWidth()) { Text(fila, Modifier.padding(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ListaPizzeria(modifier: Modifier, contenido: LazyListScope.() -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(
+            Modifier.widthIn(max = 680.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = contenido
+        )
+    }
+}
+
+private fun LazyListScope.mensajes(estado: EstadoPedidos, recargar: () -> Unit) {
+    val proceso = estado.proceso
+    if (proceso != null) item {
+        Column(
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(proceso)
+        }
+    }
+    val error = estado.error
+    if (error != null) item {
+        MensajeError(error)
+        if (!estado.cargado) TextButton(recargar) { Text("Reintentar") }
+    }
+}
+
+@Composable
+private fun MensajeError(mensaje: String) {
+    Text(mensaje, color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 @Composable

@@ -1,54 +1,138 @@
 package com.example.pizzeriaapp
 
+import android.app.Application
+import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.example.pizzeriaapp.domain.Cliente
-import com.example.pizzeriaapp.domain.Pedido
-import com.example.pizzeriaapp.domain.Pizzeria
+import com.example.pizzeriaapp.domain.OrderStatus
 import com.example.pizzeriaapp.domain.Producto
+import com.example.pizzeriaapp.persistencia.PedidoVisible
+import kotlinx.coroutines.launch
 
-class PedidosViewModel : ViewModel() {
-    private val pizzeria = Pizzeria()
-    private val pedidos = mutableListOf<Pedido>()
+internal enum class DatoPedido(val etiqueta: String) {
+    NOMBRE("Nombre"),
+    CONTACTO("Teléfono o contacto"),
+    CORREO("Correo"),
+    DIRECCION("Dirección"),
+    DISTANCIA("Ubicación en km (0 a 100)"),
+    NOTAS("Notas (opcional)")
+}
 
-    val catalogo = pizzeria.catalogo
+internal data class BorradorPedido(
+    val datos: Map<DatoPedido, String> = emptyMap(),
+    val cantidades: Map<Int, Int> = emptyMap()
+) {
+    fun valor(dato: DatoPedido) = datos[dato].orEmpty()
 
-    var stock by mutableStateOf(pizzeria.stock())
-        private set
-
-    var historial by mutableStateOf(emptyList<PedidoVisible>())
-        private set
-
-    fun confirmar(cliente: Cliente, productos: List<Producto>, notas: String?) {
-        val pedido = pizzeria.confirmar(pedidos.size + 1, cliente, productos, notas)
-        pedidos.add(pedido)
-        stock = pizzeria.stock()
-        actualizarHistorial()
+    fun error(dato: DatoPedido): String? {
+        val valor = valor(dato).trim()
+        return when (dato) {
+            DatoPedido.NOMBRE, DatoPedido.CONTACTO, DatoPedido.DIRECCION ->
+                "Completa este campo.".takeIf { valor.isBlank() }
+            DatoPedido.CORREO -> "Ingresa un correo válido.".takeUnless {
+                android.util.Patterns.EMAIL_ADDRESS.matcher(valor).matches()
+            }
+            DatoPedido.DISTANCIA -> "Ingresa un número entero entre 0 y 100.".takeUnless {
+                valor.toIntOrNull() in 0..100
+            }
+            DatoPedido.NOTAS -> null
+        }
     }
 
-    fun avanzar(id: Int) {
-        pizzeria.avanzar(pedidos.first { it.id == id })
-        actualizarHistorial()
+    fun cliente() = Cliente(
+        valor(DatoPedido.NOMBRE).trim(), valor(DatoPedido.CONTACTO).trim(),
+        valor(DatoPedido.CORREO).trim(), valor(DatoPedido.DIRECCION).trim(),
+        valor(DatoPedido.DISTANCIA).trim().toInt()
+    )
+}
+
+internal class PedidosViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
+    private val pizzeria = app as PizzeriaApplication
+    private val repositorio = pizzeria.repositorio
+    val estado = repositorio.estado
+    val alimentacion = pizzeria.alimentacion
+    val catalogo = repositorio.catalogo
+
+    var borrador by mutableStateOf(restaurar(savedState.get<Bundle>("borrador")))
+        private set
+    var guardando by mutableStateOf(false)
+        private set
+    var guardado by mutableStateOf(false)
+        private set
+    var errorAviso by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        savedState.setSavedStateProvider("borrador") {
+            Bundle().apply {
+                borrador.datos.forEach { (dato, valor) -> putString(dato.name, valor) }
+                putIntArray("cantidades", IntArray(catalogo.size) { borrador.cantidades[it] ?: 0 })
+            }
+        }
+        viewModelScope.launch { repositorio.cargar() }
+    }
+
+    fun editar(dato: DatoPedido, valor: String) {
+        borrador = borrador.copy(datos = borrador.datos + (dato to valor))
+    }
+
+    fun cantidad(indice: Int, cantidad: Int) {
+        borrador = borrador.copy(cantidades = borrador.cantidades + (indice to cantidad))
+    }
+
+    fun seleccion(): List<Producto> = catalogo.flatMapIndexed { indice, producto ->
+        List(borrador.cantidades[indice] ?: 0) { producto }
+    }
+
+    fun confirmar() {
+        if (guardando || guardado || DatoPedido.entries.any { borrador.error(it) != null }) return
+        val productos = seleccion()
+        if (productos.isEmpty()) return
+        val cliente = borrador.cliente()
+        val notas = borrador.valor(DatoPedido.NOTAS).trim().ifBlank { null }
+        guardando = true
+        viewModelScope.launch {
+            try {
+                guardado = repositorio.confirmar(cliente, productos, notas)
+            } finally {
+                guardando = false
+            }
+        }
+    }
+
+    fun avanzar(pedido: PedidoVisible) {
+        errorAviso = null
+        when (pedido.estado) {
+            OrderStatus.PREPARING -> viewModelScope.launch { repositorio.avanzar(pedido.id, pedido.estado) }
+            OrderStatus.READY, OrderStatus.ON_THE_WAY -> {
+                try {
+                    AvisosPedidoService.avanzar(pizzeria, pedido)
+                } catch (error: IllegalStateException) {
+                    errorAviso = "No pudimos iniciar la actualización. Vuelve a intentarlo desde esta pantalla."
+                } catch (error: SecurityException) {
+                    errorAviso = "Android bloqueó el servicio de pedidos. Vuelve a intentarlo."
+                }
+            }
+            OrderStatus.DELIVERED -> Unit
+        }
     }
 
     fun reabastecer(ingrediente: String) {
-        pizzeria.reabastecer(ingrediente, 1)
-        stock = pizzeria.stock()
+        viewModelScope.launch { repositorio.reabastecer(ingrediente) }
     }
 
-    private fun actualizarHistorial() {
-        historial = pedidos.asReversed().map { pedido ->
-            PedidoVisible(
-                id = pedido.id,
-                cliente = pedido.cliente.nombre,
-                estado = pedido.estado,
-                repartidor = pedido.repartidor?.nombre,
-                productos = pedido.productos.groupingBy { it }.eachCount(),
-                totales = pedido.calcularTotal(),
-                notas = pedido.notas
-            )
-        }
+    fun recargar() {
+        viewModelScope.launch { repositorio.cargar(forzar = true) }
     }
+
+    private fun restaurar(datos: Bundle?): BorradorPedido = BorradorPedido(
+        datos = DatoPedido.entries.mapNotNull { dato -> datos?.getString(dato.name)?.let { dato to it } }.toMap(),
+        cantidades = datos?.getIntArray("cantidades")?.mapIndexed { indice, cantidad -> indice to cantidad }
+            ?.toMap().orEmpty()
+    )
 }
