@@ -53,7 +53,7 @@ Las evidencias usan datos ficticios. Los casos instrumentados cubren persistenci
 | Pruebas instrumentadas | 4 pruebas aprobadas en Android 37.0. |
 | Navegación y tamaños | Se abrieron Inicio, Pedidos, Nuevo pedido, Clientes y Repartidores. Se revisaron el formulario y el listado en 1080 × 2400 px y 720 × 1280 px. |
 | Formulario y persistencia | El correo inválido mostró un error antes de confirmar. El pedido reapareció tras detener y reabrir la app por el enlace externo. |
-| Servicio de avisos | Los mensajes «Tu pedido va en camino» y «Tu pedido ha llegado» aparecieron en la bandeja de notificaciones de Android al volver a Inicio del sistema. |
+| Servicio de avisos | En Android 37.0 se verificó por separado que la pantalla quedara en segundo plano y que el aviso final aún no estuviera publicado. Al completar cada actualización, la bandeja mostró «Tu pedido va en camino» y «Tu pedido ha llegado» para el mismo pedido. |
 | Compartir y exportar | Una app lectora de prueba recibió el texto y pudo leer el CSV desde el selector. El intento de lectura directa sin la concesión fue rechazado. |
 | Receptor | Android entregó el evento de conexión del cargador y la pantalla de Inicio mostró «Cargador conectado». |
 
