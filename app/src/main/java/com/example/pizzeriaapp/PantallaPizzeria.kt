@@ -1,5 +1,6 @@
 package com.example.pizzeriaapp
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.annotation.DrawableRes
 import com.example.pizzeriaapp.domain.ORDER_QUANTITY_RANGE
 import com.example.pizzeriaapp.domain.OrderStatus
@@ -71,11 +75,11 @@ internal fun InicioPizzeria(
     repartidores: () -> Unit
 ) {
     val esquema = MaterialTheme.colorScheme
-    val accesos: LazyListScope.() -> Unit = {
+    val accesos: LazyListScope.(Boolean) -> Unit = { amplio ->
         item { Text("Operación", style = MaterialTheme.typography.titleLarge) }
-        item { Acceso("Pedidos", "Crear y seguir pedidos", R.drawable.ic_pedidos, pedidos) }
-        item { Acceso("Clientes", "Consultar clientes con pedidos", R.drawable.ic_clientes, clientes) }
-        item { Acceso("Repartidores", "Ver disponibilidad y ubicación", R.drawable.ic_repartidores, repartidores) }
+        item { Acceso("Pedidos", "Crear y seguir pedidos", R.drawable.ic_pedidos, pedidos, amplio) }
+        item { Acceso("Clientes", "Consultar clientes con pedidos", R.drawable.ic_clientes, clientes, amplio) }
+        item { Acceso("Repartidores", "Ver disponibilidad y ubicación", R.drawable.ic_repartidores, repartidores, amplio) }
     }
     val estadoInicio: LazyListScope.() -> Unit = {
         alimentacion?.let { mensaje ->
@@ -100,7 +104,7 @@ internal fun InicioPizzeria(
         compacto = {
             item { ResumenInicio(estado) }
             mensajes(estado, recargar)
-            accesos()
+            accesos(false)
             estadoInicio()
         },
         izquierda = {
@@ -108,38 +112,53 @@ internal fun InicioPizzeria(
             mensajes(estado, recargar)
             estadoInicio()
         },
-        derecha = accesos
+        derecha = { accesos(true) }
     )
 }
 
 @Composable
 private fun ResumenInicio(estado: EstadoPedidos, amplio: Boolean = false) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = if (amplio) 360.dp else 0.dp),
         shape = RoundedCornerShape(24.dp),
         color = TomateOscuro,
         contentColor = Color(0xFFFFF3E8)
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(
+            modifier = Modifier.padding(if (amplio) 32.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (amplio) 24.dp else 14.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Pizzería", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                val titulo = MaterialTheme.typography.headlineLarge
+                Text(
+                    "Pizzería", Modifier.weight(1f),
+                    style = if (amplio) titulo.copy(fontSize = 48.sp, lineHeight = 54.sp) else titulo
+                )
                 Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF994D34)) {
                     Image(
                         painterResource(R.drawable.ic_pizza), contentDescription = "Logo de la pizzería",
-                        modifier = Modifier.padding(12.dp).size(34.dp),
+                        modifier = Modifier.padding(12.dp).size(if (amplio) 46.dp else 34.dp),
                         colorFilter = ColorFilter.tint(Color(0xFFFFE4AB))
                     )
                 }
             }
-            Text("Gestiona la preparación y la entrega de tus pedidos.")
+            Text(
+                "Gestiona la preparación y la entrega de tus pedidos.",
+                style = if (amplio) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
+            )
             if (estado.cargado) {
                 HorizontalDivider(color = Color(0xFFAD6D55))
-                Text("Pedidos registrados: ${estado.pedidos.size}", style = MaterialTheme.typography.titleMedium)
-                if (amplio) {
-                    val entregados = estado.pedidos.count { it.estado == OrderStatus.DELIVERED }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Text("En curso: ${estado.pedidos.size - entregados}")
-                        Text("Entregados: $entregados")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Pedidos registrados: ${estado.pedidos.size}",
+                        style = if (amplio) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium
+                    )
+                    if (amplio) {
+                        val entregados = estado.pedidos.count { it.estado == OrderStatus.DELIVERED }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Text("En curso: ${estado.pedidos.size - entregados}")
+                            Text("Entregados: $entregados")
+                        }
                     }
                 }
             }
@@ -148,7 +167,13 @@ private fun ResumenInicio(estado: EstadoPedidos, amplio: Boolean = false) {
 }
 
 @Composable
-private fun Acceso(titulo: String, descripcion: String, @DrawableRes icono: Int, abrir: () -> Unit) {
+private fun Acceso(
+    titulo: String,
+    descripcion: String,
+    @DrawableRes icono: Int,
+    abrir: () -> Unit,
+    amplio: Boolean
+) {
     val esquema = MaterialTheme.colorScheme
     Surface(
         onClick = abrir,
@@ -157,16 +182,20 @@ private fun Acceso(titulo: String, descripcion: String, @DrawableRes icono: Int,
         color = esquema.surface,
         border = BorderStroke(1.dp, esquema.outlineVariant)
     ) {
-        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.heightIn(min = if (amplio) 104.dp else 0.dp)
+                .padding(if (amplio) 20.dp else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Surface(shape = RoundedCornerShape(12.dp), color = esquema.primaryContainer,
                 contentColor = esquema.onPrimaryContainer) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (amplio) 56.dp else 44.dp), contentAlignment = Alignment.Center) {
                     Icon(painterResource(icono), contentDescription = null)
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(titulo, style = MaterialTheme.typography.titleMedium)
+                Text(titulo, style = if (amplio) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
                 Text(descripcion, style = MaterialTheme.typography.bodyMedium, color = esquema.onSurfaceVariant)
             }
             Icon(painterResource(R.drawable.ic_siguiente), contentDescription = null, tint = esquema.primary)
@@ -230,7 +259,7 @@ internal fun FormularioPedido(
             Panel { Resumen(calculateTotals(seleccion, date = LocalDate.now())) }
         }
     }
-    val datos: LazyListScope.() -> Unit = {
+    val datos: LazyListScope.(Boolean) -> Unit = { amplio ->
         item { Text("Datos del cliente", style = MaterialTheme.typography.titleLarge) }
         items(DatoPedido.entries) { dato ->
             val error = borrador.error(dato).takeIf { dato in borrador.datos }
@@ -257,7 +286,7 @@ internal fun FormularioPedido(
                 if (estado.error != null) MensajeError(estado.error)
                 Button(
                     onClick = modelo::confirmar,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = if (amplio) 64.dp else 0.dp),
                     enabled = habilitado && seleccion.isNotEmpty() && DatoPedido.entries.none { borrador.error(it) != null }
                 ) { Text("Confirmar pedido") }
                 if (modelo.guardando) {
@@ -292,7 +321,7 @@ internal fun FormularioPedido(
             progreso()
             if (estado.cargado) {
                 catalogo()
-                datos()
+                datos(false)
                 inventario()
             }
         },
@@ -303,7 +332,7 @@ internal fun FormularioPedido(
                 inventario()
             }
         },
-        derecha = { if (estado.cargado) datos() }
+        derecha = { if (estado.cargado) datos(true) }
     )
 }
 
@@ -325,14 +354,24 @@ internal fun ListaPedidos(
     val habilitado = estado.cargado && estado.proceso == null
     val pedidos = estado.pedidos.filter { pedidoActivo == 0 || pedidoActivo == it.id }
 
-    val acciones: LazyListScope.() -> Unit = {
+    val acciones: LazyListScope.(Boolean) -> Unit = { amplio ->
         mensajes(estado, recargar)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(nuevo, modifier = Modifier.fillMaxWidth(), enabled = habilitado) { Text("Nuevo pedido") }
+                Button(
+                    nuevo,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = if (amplio) 64.dp else 0.dp),
+                    enabled = habilitado
+                ) { Text("Nuevo pedido") }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (estado.pedidos.isNotEmpty()) {
-                        TextButton(exportar, enabled = habilitado) { Text("Exportar pedidos (CSV)") }
+                        if (amplio) {
+                            OutlinedButton(exportar, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = habilitado) {
+                                Text("Exportar pedidos (CSV)")
+                            }
+                        } else {
+                            TextButton(exportar, enabled = habilitado) { Text("Exportar pedidos (CSV)") }
+                        }
                     }
                     if (solicitarAvisos != null) {
                         TextButton(solicitarAvisos) { Text("Habilitar avisos de pedidos") }
@@ -343,7 +382,7 @@ internal fun ListaPedidos(
             }
         }
     }
-    val listado: LazyListScope.() -> Unit = {
+    val listado: LazyListScope.(Boolean) -> Unit = { amplio ->
         if (errorAviso != null) item { MensajeError(errorAviso) }
         if (estado.cargado && pedidos.isEmpty()) {
             item {
@@ -357,19 +396,19 @@ internal fun ListaPedidos(
             }
         }
         items(pedidos, key = { it.id }) { pedido ->
-            TarjetaPedido(pedido, habilitado, avanzar, compartir)
+            TarjetaPedido(pedido, habilitado, avanzar, compartir, amplio)
         }
     }
     ColumnasPizzeria(
         modifier = modifier,
         pesoIzquierdo = 0.58f,
         compacto = {
-            acciones()
-            listado()
+            acciones(false)
+            listado(false)
         },
         izquierda = {
             item { Text("Acciones", style = MaterialTheme.typography.titleLarge) }
-            acciones()
+            acciones(true)
         },
         derecha = {
             if (estado.cargado) item {
@@ -378,7 +417,7 @@ internal fun ListaPedidos(
                     style = MaterialTheme.typography.titleLarge
                 )
             }
-            listado()
+            listado(true)
         }
     )
 }
@@ -388,7 +427,8 @@ private fun TarjetaPedido(
     pedido: PedidoVisible,
     habilitado: Boolean,
     avanzar: (PedidoVisible) -> Unit,
-    compartir: (PedidoVisible) -> Unit
+    compartir: (PedidoVisible) -> Unit,
+    amplio: Boolean
 ) {
     var mostrarDesglose by rememberSaveable { mutableStateOf(false) }
     val esquema = MaterialTheme.colorScheme
@@ -415,7 +455,11 @@ private fun TarjetaPedido(
             Text(if (mostrarDesglose) "Ocultar desglose" else "Ver desglose")
         }
         if (pedido.estado != OrderStatus.DELIVERED) {
-            Button(onClick = { avanzar(pedido) }, modifier = Modifier.fillMaxWidth(), enabled = habilitado) {
+            Button(
+                onClick = { avanzar(pedido) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (amplio) 64.dp else 0.dp),
+                enabled = habilitado
+            ) {
                 Text(when (pedido.estado) {
                     OrderStatus.PREPARING -> "Marcar como listo"
                     OrderStatus.READY -> "Enviar pedido"
@@ -423,7 +467,10 @@ private fun TarjetaPedido(
                 })
             }
         }
-        OutlinedButton(onClick = { compartir(pedido) }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { compartir(pedido) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (amplio) 56.dp else 0.dp)
+        ) {
             Text("Compartir pedido")
         }
     }
@@ -485,12 +532,13 @@ private fun ColumnasPizzeria(
     izquierda: LazyListScope.() -> Unit,
     derecha: LazyListScope.() -> Unit
 ) {
+    val horizontal = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        if (maxWidth < 760.dp) {
+        if (!horizontal || maxWidth < 760.dp) {
             ListaPizzeria(Modifier.fillMaxSize(), compacto)
         } else {
             Row(
-                modifier = Modifier.widthIn(max = 1180.dp).fillMaxSize().padding(horizontal = 28.dp),
+                modifier = Modifier.widthIn(max = 1360.dp).fillMaxSize().padding(horizontal = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 val relleno = PaddingValues(top = 20.dp, bottom = 24.dp)
