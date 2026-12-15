@@ -2,19 +2,23 @@ package com.example.pizzeriaapp.domain
 
 import java.math.BigDecimal
 
-class Pizzeria {
+class Pizzeria(
+    stockInicial: Map<String, Int> = mapOf("Masa" to 10, "Salsa" to 10, "Queso" to 20, "Pepperoni" to 5),
+    private val repartidores: List<Repartidor> = listOf(
+        Repartidor("Repartidor A", "Contacto de prueba A", 1),
+        Repartidor("Repartidor B", "Contacto de prueba B", 5),
+        Repartidor("Repartidor C", "Contacto de prueba C", 9)
+    )
+) {
     val catalogo = listOf(
         PromotionalPizza("Napolitana", BigDecimal("10000"), mapOf("Masa" to 1, "Salsa" to 1, "Queso" to 2)),
         Producto("Pepperoni", BigDecimal("12000"), mapOf("Masa" to 1, "Salsa" to 1, "Queso" to 2, "Pepperoni" to 1)),
         PromotionalCombo("Combo familiar", BigDecimal("22000"), mapOf("Masa" to 2, "Salsa" to 2, "Queso" to 4, "Pepperoni" to 1))
     )
 
-    private val inventario = Inventory(mapOf("Masa" to 10, "Salsa" to 10, "Queso" to 20, "Pepperoni" to 5))
-    private val repartidores = listOf(
-        Repartidor("Repartidor A", "Contacto de prueba A", 1),
-        Repartidor("Repartidor B", "Contacto de prueba B", 5),
-        Repartidor("Repartidor C", "Contacto de prueba C", 9)
-    )
+    private val inventario = Inventory(stockInicial)
+
+    fun repartidores(): List<Repartidor> = repartidores
 
     fun stock(): Map<String, Int> = inventario.quantities()
 
