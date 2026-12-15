@@ -93,7 +93,8 @@ Las evidencias usan datos ficticios. Los casos instrumentados cubren persistenci
 
 <img src="evidencias/14_tablet_formulario.png" alt="Formulario en tablet con catálogo y total a la izquierda y datos completos y Confirmar pedido habilitado a la derecha" width="640">
 
-**Tablet en vertical.** A 1600 × 2560 px, Inicio y el formulario mantienen la misma estructura de una columna que el teléfono.
+**Tablet en vertical.** El resumen y los accesos de Inicio se apilan. En el formulario, el catálogo y el total aparecen encima de los datos del cliente. Las capturas se tomaron a 1600 × 2560 px y 288 dpi, con los mismos datos de prueba de la vista horizontal.
 
-<img src="evidencias/15_tablet_vertical_inicio.png" alt="Inicio de PizzeriaApp en tablet vertical, con resumen y accesos apilados" width="260">
-<img src="evidencias/16_tablet_vertical_formulario.png" alt="Formulario de PizzeriaApp en tablet vertical, con el catálogo encima de los datos del cliente" width="260">
+| Inicio | Nuevo pedido |
+| --- | --- |
+| <img src="evidencias/15_tablet_vertical_inicio.png" alt="Inicio en tablet vertical con el resumen y los tres accesos apilados" width="320"> | <img src="evidencias/16_tablet_vertical_formulario.png" alt="Formulario en tablet vertical con el catálogo arriba y los datos completos y Confirmar pedido habilitado abajo" width="320"> |
