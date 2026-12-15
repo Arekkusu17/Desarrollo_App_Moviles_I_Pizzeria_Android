@@ -2,10 +2,8 @@ package com.example.pizzeriaapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+internal val Tomate = Color(0xFF963923)
+internal val TomateOscuro = Color(0xFF71301F)
+internal val Masa = Color(0xFFFBF5ED)
+internal val Tinta = Color(0xFF30231D)
+internal val Papel = Color(0xFFFFFCF7)
