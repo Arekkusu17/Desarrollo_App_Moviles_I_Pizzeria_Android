@@ -85,13 +85,13 @@ Las evidencias usan datos ficticios. Los casos instrumentados cubren persistenci
 <img src="evidencias/09_pedido_pantalla_compacta.png" alt="Tarjeta de pedido con estado, total y acciones en pantalla compacta" width="220">
 <img src="evidencias/11_formulario_pantalla_compacta.png" alt="Campos y botón Confirmar pedido en la vista compacta del formulario" width="220">
 
-**Tablet en horizontal.** Desde 760 dp de ancho, las pantallas usan dos columnas. Inicio muestra un encabezado más grande junto a los accesos. En Pedidos y en el formulario se amplían los botones principales. Las capturas corresponden a 2560 × 1600 px.
+**Tablet en horizontal.** Desde 760 dp de ancho, las pantallas usan dos columnas. Inicio muestra un encabezado más grande junto a los accesos. En Pedidos y en el formulario se amplían los botones principales. Las capturas muestran dos pedidos de prueba en distintos estados y un formulario válido listo para confirmar. Se tomaron a 2560 × 1600 px con una densidad de 288 dpi en el emulador.
 
 <img src="evidencias/12_tablet_inicio.png" alt="Inicio en tablet con el resumen a la izquierda y los tres accesos a la derecha" width="640">
 
-<img src="evidencias/13_tablet_pedidos.png" alt="Pedidos en tablet con las acciones a la izquierda y el listado a la derecha" width="640">
+<img src="evidencias/13_tablet_pedidos.png" alt="Pedidos en tablet con las acciones a la izquierda y dos pedidos completos a la derecha, uno entregado y otro en camino" width="640">
 
-<img src="evidencias/14_tablet_formulario.png" alt="Formulario en tablet con catálogo y total a la izquierda y datos del cliente a la derecha" width="640">
+<img src="evidencias/14_tablet_formulario.png" alt="Formulario en tablet con catálogo y total a la izquierda y datos completos y Confirmar pedido habilitado a la derecha" width="640">
 
 **Tablet en vertical.** A 1600 × 2560 px, Inicio y el formulario mantienen la misma estructura de una columna que el teléfono.
 
