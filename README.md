@@ -51,7 +51,7 @@ Las evidencias usan datos ficticios. Los casos instrumentados cubren persistenci
 | --- | --- |
 | Compilación, pruebas locales y lint | `assembleDebug`, `assembleDebugAndroidTest`, `testDebugUnitTest` y `lintDebug` finalizaron correctamente. Lint informó 0 errores, 14 advertencias y 1 sugerencia. |
 | Pruebas instrumentadas | 4 pruebas aprobadas en Android 37.0. |
-| Navegación y tamaños | Se abrieron Inicio, Pedidos, Nuevo pedido, Clientes y Repartidores. Se revisaron el formulario y el listado en teléfono de 1080 × 2400 px, pantalla compacta de 720 × 1280 px y tablet emulada de 1600 × 2560 px. |
+| Navegación y tamaños | Se abrieron Inicio, Pedidos, Nuevo pedido, Clientes y Repartidores. Se revisaron el formulario y el listado en teléfono de 1080 × 2400 px, pantalla compacta de 720 × 1280 px y tablet emulada de 2560 × 1600 px en horizontal. |
 | Formulario y persistencia | El correo inválido mostró un error antes de confirmar. El pedido reapareció tras detener y reabrir la app por el enlace externo. |
 | Servicio de avisos | En Android 37.0 se verificó por separado que la pantalla quedara en segundo plano y que el aviso final aún no estuviera publicado. Al completar cada actualización, la bandeja mostró «Tu pedido va en camino» y «Tu pedido ha llegado» para el mismo pedido. |
 | Compartir y exportar | Una app lectora de prueba recibió el texto y pudo leer el CSV desde el selector. El intento de lectura directa sin la concesión fue rechazado. |
@@ -85,8 +85,10 @@ Las evidencias usan datos ficticios. Los casos instrumentados cubren persistenci
 <img src="evidencias/09_pedido_pantalla_compacta.png" alt="Tarjeta de pedido con estado, total y acciones en pantalla compacta" width="220">
 <img src="evidencias/11_formulario_pantalla_compacta.png" alt="Campos y botón Confirmar pedido en la vista compacta del formulario" width="220">
 
-**Tablet.** Inicio, el listado de pedidos y el formulario en un emulador Android de 1600 × 2560 px. El contenido se mantiene centrado y los controles quedan visibles en el espacio disponible.
+**Tablet.** Las pantallas se distribuyen en dos columnas desde 760 dp de ancho. Inicio muestra el resumen junto a los accesos. Pedidos mantiene las acciones a un lado del listado. El formulario muestra el catálogo y el total junto a los datos del cliente. Estas capturas se tomaron en horizontal, a 2560 × 1600 px.
 
-<img src="evidencias/12_tablet_inicio.png" alt="Inicio en tablet con el resumen y los tres accesos principales" width="220">
-<img src="evidencias/13_tablet_pedidos.png" alt="Listado de pedidos en tablet con estado En camino y acción Confirmar entrega" width="220">
-<img src="evidencias/14_tablet_formulario.png" alt="Formulario en tablet con el catálogo, campos del cliente y botón Confirmar pedido" width="220">
+<img src="evidencias/12_tablet_inicio.png" alt="Inicio en tablet con el resumen a la izquierda y los tres accesos a la derecha" width="640">
+
+<img src="evidencias/13_tablet_pedidos.png" alt="Pedidos en tablet con las acciones a la izquierda y el listado a la derecha" width="640">
+
+<img src="evidencias/14_tablet_formulario.png" alt="Formulario en tablet con catálogo y total a la izquierda y datos del cliente a la derecha" width="640">

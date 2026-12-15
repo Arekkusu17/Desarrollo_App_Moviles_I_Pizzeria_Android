@@ -5,10 +5,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -69,38 +71,13 @@ internal fun InicioPizzeria(
     repartidores: () -> Unit
 ) {
     val esquema = MaterialTheme.colorScheme
-    ListaPizzeria(modifier) {
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = TomateOscuro,
-                contentColor = Color(0xFFFFF3E8)
-            ) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Pizzería", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-                        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF994D34)) {
-                            Image(
-                                painterResource(R.drawable.ic_pizza), contentDescription = "Logo de la pizzería",
-                                modifier = Modifier.padding(12.dp).size(34.dp),
-                                colorFilter = ColorFilter.tint(Color(0xFFFFE4AB))
-                            )
-                        }
-                    }
-                    Text("Gestiona la preparación y la entrega de tus pedidos.")
-                    if (estado.cargado) {
-                        HorizontalDivider(color = Color(0xFFAD6D55))
-                        Text("Pedidos registrados: ${estado.pedidos.size}", style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-        }
-        mensajes(estado, recargar)
+    val accesos: LazyListScope.() -> Unit = {
         item { Text("Operación", style = MaterialTheme.typography.titleLarge) }
         item { Acceso("Pedidos", "Crear y seguir pedidos", R.drawable.ic_pedidos, pedidos) }
         item { Acceso("Clientes", "Consultar clientes con pedidos", R.drawable.ic_clientes, clientes) }
         item { Acceso("Repartidores", "Ver disponibilidad y ubicación", R.drawable.ic_repartidores, repartidores) }
+    }
+    val estadoInicio: LazyListScope.() -> Unit = {
         alimentacion?.let { mensaje ->
             item {
                 Surface(
@@ -115,6 +92,57 @@ internal fun InicioPizzeria(
         }
         if (estado.cargado) item {
             TextButton(recargar, enabled = estado.proceso == null) { Text("Actualizar datos") }
+        }
+    }
+    ColumnasPizzeria(
+        modifier = modifier,
+        pesoIzquierdo = 1f,
+        compacto = {
+            item { ResumenInicio(estado) }
+            mensajes(estado, recargar)
+            accesos()
+            estadoInicio()
+        },
+        izquierda = {
+            item { ResumenInicio(estado, amplio = true) }
+            mensajes(estado, recargar)
+            estadoInicio()
+        },
+        derecha = accesos
+    )
+}
+
+@Composable
+private fun ResumenInicio(estado: EstadoPedidos, amplio: Boolean = false) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = TomateOscuro,
+        contentColor = Color(0xFFFFF3E8)
+    ) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pizzería", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF994D34)) {
+                    Image(
+                        painterResource(R.drawable.ic_pizza), contentDescription = "Logo de la pizzería",
+                        modifier = Modifier.padding(12.dp).size(34.dp),
+                        colorFilter = ColorFilter.tint(Color(0xFFFFE4AB))
+                    )
+                }
+            }
+            Text("Gestiona la preparación y la entrega de tus pedidos.")
+            if (estado.cargado) {
+                HorizontalDivider(color = Color(0xFFAD6D55))
+                Text("Pedidos registrados: ${estado.pedidos.size}", style = MaterialTheme.typography.titleMedium)
+                if (amplio) {
+                    val entregados = estado.pedidos.count { it.estado == OrderStatus.DELIVERED }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Text("En curso: ${estado.pedidos.size - entregados}")
+                        Text("Entregados: $entregados")
+                    }
+                }
+            }
         }
     }
 }
@@ -161,96 +189,122 @@ internal fun FormularioPedido(
         if (modelo.guardado) finalizado()
     }
 
-    ListaPizzeria(modifier.imePadding()) {
-        if (!modelo.guardando) mensajes(estado.copy(error = estado.error.takeUnless { estado.cargado }), modelo::recargar)
-        if (estado.cargado) {
-            item { Text("Catálogo", style = MaterialTheme.typography.titleLarge) }
-            items(modelo.catalogo.size) { indice ->
-                val producto = modelo.catalogo[indice]
-                val cantidad = borrador.cantidades[indice] ?: 0
-                Panel {
+    var mostrarStock by rememberSaveable { mutableStateOf(false) }
+    val progreso: LazyListScope.() -> Unit = {
+        if (!modelo.guardando) {
+            mensajes(estado.copy(error = estado.error.takeUnless { estado.cargado }), modelo::recargar)
+        }
+    }
+    val catalogo: LazyListScope.() -> Unit = {
+        item { Text("Catálogo", style = MaterialTheme.typography.titleLarge) }
+        items(modelo.catalogo.size) { indice ->
+            val producto = modelo.catalogo[indice]
+            val cantidad = borrador.cantidades[indice] ?: 0
+            Panel {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
+                        Text(money(producto.precio), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        producto.promotion()?.let {
+                            Text("${it.percentage} % de descuento", color = MaterialTheme.colorScheme.secondary,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    TextButton(
+                        enabled = habilitado && cantidad > 0,
+                        onClick = { modelo.cantidad(indice, cantidad - 1) },
+                        modifier = Modifier.semantics { contentDescription = "Quitar ${producto.nombre}" },
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) { Text("−") }
+                    Text(cantidad.toString(), style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        enabled = habilitado && cantidad < ORDER_QUANTITY_RANGE.last,
+                        onClick = { modelo.cantidad(indice, cantidad + 1) },
+                        modifier = Modifier.semantics { contentDescription = "Agregar ${producto.nombre}" },
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) { Text("+") }
+                }
+            }
+        }
+        if (seleccion.isNotEmpty()) item {
+            Panel { Resumen(calculateTotals(seleccion, date = LocalDate.now())) }
+        }
+    }
+    val datos: LazyListScope.() -> Unit = {
+        item { Text("Datos del cliente", style = MaterialTheme.typography.titleLarge) }
+        items(DatoPedido.entries) { dato ->
+            val error = borrador.error(dato).takeIf { dato in borrador.datos }
+            OutlinedTextField(
+                value = borrador.valor(dato),
+                onValueChange = { modelo.editar(dato, it) },
+                label = { Text(dato.etiqueta) },
+                enabled = habilitado,
+                singleLine = dato != DatoPedido.NOTAS,
+                isError = error != null,
+                supportingText = error?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(keyboardType = when (dato) {
+                    DatoPedido.CONTACTO -> KeyboardType.Phone
+                    DatoPedido.CORREO -> KeyboardType.Email
+                    DatoPedido.DISTANCIA -> KeyboardType.Number
+                    else -> KeyboardType.Text
+                }),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (seleccion.isEmpty()) Text("Selecciona al menos un producto.")
+                if (estado.error != null) MensajeError(estado.error)
+                Button(
+                    onClick = modelo::confirmar,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = habilitado && seleccion.isNotEmpty() && DatoPedido.entries.none { borrador.error(it) != null }
+                ) { Text("Confirmar pedido") }
+                if (modelo.guardando) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Guardando el pedido…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+            }
+        }
+    }
+    val inventario: LazyListScope.() -> Unit = {
+        item {
+            TextButton(onClick = { mostrarStock = !mostrarStock }) {
+                Text(if (mostrarStock) "Ocultar inventario" else "Ver inventario")
+            }
+            if (mostrarStock) {
+                estado.stock.forEach { (ingrediente, cantidad) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
-                            Text(money(producto.precio), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            producto.promotion()?.let {
-                                Text("${it.percentage} % de descuento", color = MaterialTheme.colorScheme.secondary,
-                                    style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+                        Text("$ingrediente: $cantidad", Modifier.weight(1f))
                         TextButton(
-                            enabled = habilitado && cantidad > 0,
-                            onClick = { modelo.cantidad(indice, cantidad - 1) },
-                            modifier = Modifier.semantics { contentDescription = "Quitar ${producto.nombre}" },
-                            contentPadding = PaddingValues(horizontal = 12.dp)
-                        ) { Text("−") }
-                        Text(cantidad.toString(), style = MaterialTheme.typography.titleMedium)
-                        TextButton(
-                            enabled = habilitado && cantidad < ORDER_QUANTITY_RANGE.last,
-                            onClick = { modelo.cantidad(indice, cantidad + 1) },
-                            modifier = Modifier.semantics { contentDescription = "Agregar ${producto.nombre}" },
-                            contentPadding = PaddingValues(horizontal = 12.dp)
-                        ) { Text("+") }
-                    }
-                }
-            }
-            if (seleccion.isNotEmpty()) item {
-                Panel { Resumen(calculateTotals(seleccion, date = LocalDate.now())) }
-            }
-            item { Text("Datos del cliente", style = MaterialTheme.typography.titleLarge) }
-            items(DatoPedido.entries) { dato ->
-                val error = borrador.error(dato).takeIf { dato in borrador.datos }
-                OutlinedTextField(
-                    value = borrador.valor(dato),
-                    onValueChange = { modelo.editar(dato, it) },
-                    label = { Text(dato.etiqueta) },
-                    enabled = habilitado,
-                    singleLine = dato != DatoPedido.NOTAS,
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = when (dato) {
-                        DatoPedido.CONTACTO -> KeyboardType.Phone
-                        DatoPedido.CORREO -> KeyboardType.Email
-                        DatoPedido.DISTANCIA -> KeyboardType.Number
-                        else -> KeyboardType.Text
-                    }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (seleccion.isEmpty()) Text("Selecciona al menos un producto.")
-                    if (estado.error != null) MensajeError(estado.error)
-                    Button(
-                        onClick = modelo::confirmar,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = habilitado && seleccion.isNotEmpty() && DatoPedido.entries.none { borrador.error(it) != null }
-                    ) { Text("Confirmar pedido") }
-                    if (modelo.guardando) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("Guardando el pedido…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                }
-            }
-            item {
-                var mostrarStock by rememberSaveable { mutableStateOf(false) }
-                TextButton(onClick = { mostrarStock = !mostrarStock }) {
-                    Text(if (mostrarStock) "Ocultar inventario" else "Ver inventario")
-                }
-                if (mostrarStock) {
-                    estado.stock.forEach { (ingrediente, cantidad) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("$ingrediente: $cantidad", Modifier.weight(1f))
-                            TextButton(
-                                enabled = habilitado && cantidad < Int.MAX_VALUE,
-                                onClick = { modelo.reabastecer(ingrediente) }
-                            ) { Text("Agregar 1") }
-                        }
+                            enabled = habilitado && cantidad < Int.MAX_VALUE,
+                            onClick = { modelo.reabastecer(ingrediente) }
+                        ) { Text("Agregar 1") }
                     }
                 }
             }
         }
     }
+    ColumnasPizzeria(
+        modifier = modifier.imePadding(),
+        pesoIzquierdo = 1f,
+        compacto = {
+            progreso()
+            if (estado.cargado) {
+                catalogo()
+                datos()
+                inventario()
+            }
+        },
+        izquierda = {
+            progreso()
+            if (estado.cargado) {
+                catalogo()
+                inventario()
+            }
+        },
+        derecha = { if (estado.cargado) datos() }
+    )
 }
 
 @Composable
@@ -271,7 +325,7 @@ internal fun ListaPedidos(
     val habilitado = estado.cargado && estado.proceso == null
     val pedidos = estado.pedidos.filter { pedidoActivo == 0 || pedidoActivo == it.id }
 
-    ListaPizzeria(modifier) {
+    val acciones: LazyListScope.() -> Unit = {
         mensajes(estado, recargar)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,6 +342,8 @@ internal fun ListaPedidos(
                 if (pedidoActivo != 0) TextButton(onClick = { pedidoActivo = 0 }) { Text("Ver todos los pedidos") }
             }
         }
+    }
+    val listado: LazyListScope.() -> Unit = {
         if (errorAviso != null) item { MensajeError(errorAviso) }
         if (estado.cargado && pedidos.isEmpty()) {
             item {
@@ -304,6 +360,27 @@ internal fun ListaPedidos(
             TarjetaPedido(pedido, habilitado, avanzar, compartir)
         }
     }
+    ColumnasPizzeria(
+        modifier = modifier,
+        pesoIzquierdo = 0.58f,
+        compacto = {
+            acciones()
+            listado()
+        },
+        izquierda = {
+            item { Text("Acciones", style = MaterialTheme.typography.titleLarge) }
+            acciones()
+        },
+        derecha = {
+            if (estado.cargado) item {
+                Text(
+                    if (pedidoActivo == 0) "Pedidos registrados: ${pedidos.size}" else "Detalle del pedido",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+            listado()
+        }
+    )
 }
 
 @Composable
@@ -396,6 +473,40 @@ internal fun DirectorioPizzeria(
         }
         items(filas) { fila ->
             Panel { Text(fila, style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}
+
+@Composable
+private fun ColumnasPizzeria(
+    modifier: Modifier,
+    pesoIzquierdo: Float,
+    compacto: LazyListScope.() -> Unit,
+    izquierda: LazyListScope.() -> Unit,
+    derecha: LazyListScope.() -> Unit
+) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        if (maxWidth < 760.dp) {
+            ListaPizzeria(Modifier.fillMaxSize(), compacto)
+        } else {
+            Row(
+                modifier = Modifier.widthIn(max = 1180.dp).fillMaxSize().padding(horizontal = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                val relleno = PaddingValues(top = 20.dp, bottom = 24.dp)
+                LazyColumn(
+                    modifier = Modifier.weight(pesoIzquierdo),
+                    contentPadding = relleno,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = izquierda
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = relleno,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = derecha
+                )
+            }
         }
     }
 }
